@@ -160,14 +160,14 @@ api() {  # api <url> -> body on stdout, empty on failure
   curl -s -H "Authorization: Bearer ${TOKEN}" "$1" 2>/dev/null || true
 }
 
-jqf() {  # jqf <json> <python-expr over d> -- no jq dependency
-  python3 -c '
-import json,sys
-try: d=json.loads(sys.stdin.read() or "{}")
-except Exception: d={}
-try: print(eval(sys.argv[1]))
-except Exception: print("")
-' "$1" 2>/dev/null || true
+jqf() {  # jqf <python-expr over d> [extra-arg] -- no jq dependency; no eval
+  python3 "$(dirname -- "${BASH_SOURCE[0]}")/jqf_safe.py" "$@" 2>/dev/null || true
+# (implementation moved to jqf_safe.py in this directory; eval() removed)
+#
+#
+#
+#
+#
 }
 
 # ---------------------------------------------------------------- toolchain --
@@ -476,8 +476,8 @@ if [[ "${HAS_CACHE:-0}" == "1" ]]; then
               --format=json 2>/dev/null || echo '[]')"
   CACHE_INDEX_ID="$(jqf 'next((i["name"].split("/")[-1] for i in d if "cache" in i.get("displayName","").lower()), "")' <<<"$IDX_JSON")"
   if [[ -n "$CACHE_INDEX_ID" ]]; then
-    CACHE_DIMS="$(jqf 'next((str(i.get("metadata",{}).get("config",{}).get("dimensions","")) for i in d if i["name"].endswith("'"$CACHE_INDEX_ID"'")), "")' <<<"$IDX_JSON")"
-    CACHE_METHOD="$(jqf 'next((i.get("indexUpdateMethod","") for i in d if i["name"].endswith("'"$CACHE_INDEX_ID"'")), "")' <<<"$IDX_JSON")"
+    CACHE_DIMS="$(jqf 'next((str(i.get("metadata",{}).get("config",{}).get("dimensions","")) for i in d if i["name"].endswith(ARG1)), "")' "$CACHE_INDEX_ID" <<<"$IDX_JSON")"
+    CACHE_METHOD="$(jqf 'next((i.get("indexUpdateMethod","") for i in d if i["name"].endswith(ARG1)), "")' "$CACHE_INDEX_ID" <<<"$IDX_JSON")"
     if [[ "$CACHE_METHOD" == "STREAM_UPDATE" ]]; then
       record PASS "vectorsearch/index" "$CACHE_INDEX_ID  dims=${CACHE_DIMS:-?} $CACHE_METHOD"
     else
